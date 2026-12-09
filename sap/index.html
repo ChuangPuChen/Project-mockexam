@@ -327,6 +327,11 @@
   }
   .rangepick select:focus{outline:none;border-color:var(--orange);}
 
+  .start-actions{display:flex;gap:12px;}
+  .start-actions button{flex:1;}
+  .ropt.plain{background:#1c1c1f;color:var(--text-dim);}
+  .review-item .ropt.correct .okmark{font-weight:700;margin-left:6px;}
+  .browse-pick{margin-top:14px;text-align:left;}
   .history-section{
     text-align:left;margin-top:26px;padding-top:22px;border-top:1px solid var(--panel-border);
   }
@@ -10808,6 +10813,7 @@ const UI = {
     historyClearConfirm:"確定要清除所有測驗紀錄嗎？此動作無法復原。",
     historyWrong:(n)=>`錯 ${n} 題`,
     historyReview:"複習錯題", backToStart:"回到首頁",
+    browseBtn:"複習題庫", browseSub:(n)=>`共 ${n} 題，所有選項皆列出並標示正確答案`, okMark:"✓ 正確答案",
     historyReviewSub:(c,t)=>`答對 ${c} / ${t} 題　以下為本次測驗答錯的題目`,
     historyAllCorrect:"本次測驗全部答對，沒有錯題！",
     historyNoDetail:"此紀錄為舊版資料，未保存題目明細。",
@@ -10835,6 +10841,7 @@ const UI = {
     historyClearConfirm:"Clear all exam history? This cannot be undone.",
     historyWrong:(n)=>`${n} wrong`,
     historyReview:"Review misses", backToStart:"Back to Start",
+    browseBtn:"Review Bank", browseSub:(n)=>`${n} questions — all options shown, correct answers marked`, okMark:"✓ Correct",
     historyReviewSub:(c,t)=>`${c} / ${t} correct　Questions you missed in this attempt:`,
     historyAllCorrect:"All correct on this attempt — nothing to review!",
     historyNoDetail:"This record predates detailed tracking, no per-question data saved.",
@@ -11002,6 +11009,63 @@ function renderHistoryReview(){
   `;
 }
 
+function openBrowse(){
+  state="browse";
+  render();
+  window.scrollTo(0,0);
+}
+
+function closeBrowse(){
+  state="start";
+  render();
+  window.scrollTo(0,0);
+}
+
+function onBrowseRangeChange(val){
+  selectedRangeIndex=parseInt(val,10);
+  render();
+  window.scrollTo(0,0);
+}
+
+function renderBrowse(){
+  const pool=poolForRange(selectedRangeIndex).slice().sort((a,b)=>a.n-b.n);
+  let optionsHtml="";
+  RANGES.forEach((r,i)=>{
+    optionsHtml+=`<option value="${i}" ${i===selectedRangeIndex?"selected":""}>${rangeLabel(r)}</option>`;
+  });
+  let listHtml="";
+  pool.forEach(q=>{
+    let optsHtml="";
+    qOptions(q).forEach((opt,j)=>{
+      const ok=q.answer.includes(j);
+      optsHtml+=`<div class="ropt ${ok?"correct":"plain"}">${LETTERS[j]}. ${opt}${ok?`<span class="okmark">${t().okMark}</span>`:""}</div>`;
+    });
+    listHtml+=`<div class="review-item">
+      <div class="rhead correct">${t().qnum(q.n)}${q.type==="multi"?t().reviewMulti:""}</div>
+      <div class="rq">${qStem(q)}</div>
+      ${optsHtml}
+    </div>`;
+  });
+  return `
+    <header>
+      <div class="headtop">
+        <h1>${t().appTitle}</h1>
+        ${langToggleHtml()}
+      </div>
+      <div class="progress">${t().browseBtn}</div>
+    </header>
+    <div class="results">
+      <div class="score-sub">${t().browseSub(pool.length)}</div>
+      <div class="rangepick browse-pick">
+        <label for="browseSelect">${t().reviewRange}</label>
+        <select id="browseSelect" onchange="onBrowseRangeChange(this.value)">${optionsHtml}</select>
+      </div>
+      <button class="btn-primary restart" onclick="closeBrowse()">${t().backToStart}</button>
+    </div>
+    <div class="reviewlist">${listHtml}</div>
+  `;
+}
+
 function render(){
   const app=document.getElementById('app');
   document.body.classList.toggle('quiz-mode', state==="quiz");
@@ -11011,6 +11075,8 @@ function render(){
     app.innerHTML=renderQuiz();
   }else if(state==="history"){
     app.innerHTML=renderHistoryReview();
+  }else if(state==="browse"){
+    app.innerHTML=renderBrowse();
   }else{
     app.innerHTML=renderResults();
   }
@@ -11046,7 +11112,10 @@ function renderStart(){
         <div class="meta-box"><div class="mnum">750</div><div class="mlabel">${t().metaPass}</div></div>
       </div>
       ${note}
-      <button class="btn-primary" onclick="startExam()">${t().startBtn}</button>
+      <div class="start-actions">
+        <button class="btn-primary" onclick="startExam()">${t().startBtn}</button>
+        <button class="btn-primary" onclick="openBrowse()">${t().browseBtn}</button>
+      </div>
       ${historySectionHtml()}
     </div>
     <div class="footnote">${t().footnote}</div>
